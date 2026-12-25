@@ -4,6 +4,8 @@ local CFG = "TamdzHub_Settings.json"
 
 local UIS = game:GetService("UserInputService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
 local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
@@ -12,6 +14,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local Settings = {
     UltraFixLag = false,
+    DeleteMapKeepSea = false,
     AutoRunTamdzHub = false,
     AutoRunCheckedScripts = false,
     CheckedScripts = {}
@@ -111,9 +114,22 @@ local function drag(handle, target)
     return function() return moved end
 end
 
-local function isOwnCharacter(obj)
-    local char = LocalPlayer.Character
-    return char and obj:IsDescendantOf(char)
+local function isPlayerChar(obj)
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr.Character and obj:IsDescendantOf(plr.Character) then return true end
+    end
+    return false
+end
+
+local function getPing()
+    local ping = 0
+    pcall(function()
+        local net = Stats.Network
+        if net and net.ServerStatsItem and net.ServerStatsItem["Data Ping"] then
+            ping = math.floor(net.ServerStatsItem["Data Ping"]:GetValue())
+        end
+    end)
+    return ping
 end
 
 local function applyUltraFixLag()
@@ -135,7 +151,7 @@ local function applyUltraFixLag()
 
     local flat = Color3.fromRGB(165, 165, 165)
     local function simp(obj)
-        if isOwnCharacter(obj) then return end
+        if isPlayerChar(obj) then return end
         if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Fire")
             or obj:IsA("Smoke") or obj:IsA("Sparkles") or obj:IsA("Explosion") or obj:IsA("Highlight")
             or obj:IsA("SurfaceAppearance") or obj:IsA("Decal") or obj:IsA("Texture")
@@ -166,6 +182,32 @@ local function applyUltraFixLag()
         if Settings.UltraFixLag then pcall(simp, o) end
     end)
     notify("TamdzHub", "Đã bật Fix Lag")
+end
+
+local function applyDeleteMapKeepSea()
+    local terrain = workspace:FindFirstChildOfClass("Terrain")
+    local cam = workspace.CurrentCamera
+
+    local function cleanItem(obj)
+        if not obj or not obj.Parent then return end
+        if obj == terrain or obj == cam then return end
+        if obj:IsA("Terrain") or obj:IsA("Camera") then return end
+        if isPlayerChar(obj) then return end
+        if obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart") then
+            pcall(function() obj:Destroy() end)
+        end
+    end
+
+    for _, obj in ipairs(workspace:GetChildren()) do
+        cleanItem(obj)
+    end
+
+    workspace.ChildAdded:Connect(function(obj)
+        if Settings.DeleteMapKeepSea then
+            task.defer(function() cleanItem(obj) end)
+        end
+    end)
+    notify("TamdzHub", "Đã xóa map (giữ biển + nhân vật)")
 end
 
 local toggleWrap = Instance.new("Frame")
@@ -282,6 +324,7 @@ local function addToggle(parent, y, text, def, cb)
     return row
 end
 
+-- 1. Thông Tin
 local infoPage = createTab("Thông Tin")
 local infoLbl = Instance.new("TextLabel")
 infoLbl.Size = UDim2.new(1, -6, 1, -6); infoLbl.Position = UDim2.fromOffset(3, 3)
@@ -289,6 +332,7 @@ infoLbl.BackgroundTransparency = 1; infoLbl.Text = "TamdzHub\nPlayer: " .. Local
 infoLbl.TextColor3 = Color3.new(1, 1, 1); infoLbl.TextXAlignment = Enum.TextXAlignment.Left; infoLbl.TextYAlignment = Enum.TextYAlignment.Top
 infoLbl.Font = Enum.Font.Gotham; infoLbl.TextSize = 12; infoLbl.Parent = infoPage
 
+-- 2. Blox Fruit
 local bfPage = createTab("Blox Fruit")
 local registry = {}
 
@@ -410,12 +454,50 @@ local autoTgl = addToggle(bfPage, 0, "Auto chạy script đã tích", Settings.A
 end)
 autoTgl.Position = UDim2.new(0, 0, 1, -33)
 
+-- 3. Virtual (ngay trước Setting)
+local virtualPage = createTab("Virtual")
+
+local fpsCard = Instance.new("Frame")
+fpsCard.Size = UDim2.new(1, 0, 0, 56); fpsCard.Position = UDim2.fromOffset(0, 0)
+fpsCard.BackgroundColor3 = Color3.fromRGB(18, 20, 26); fpsCard.Parent = virtualPage
+corner(fpsCard, 8); stroke(fpsCard, Color3.fromRGB(0, 210, 225), 1)
+
+local fpsTitle = Instance.new("TextLabel")
+fpsTitle.Size = UDim2.new(1, -12, 0, 18); fpsTitle.Position = UDim2.fromOffset(10, 6)
+fpsTitle.BackgroundTransparency = 1; fpsTitle.Text = "FPS GAME"; fpsTitle.TextColor3 = Color3.fromRGB(150, 160, 175)
+fpsTitle.TextXAlignment = Enum.TextXAlignment.Left; fpsTitle.Font = Enum.Font.GothamBold; fpsTitle.TextSize = 10; fpsTitle.Parent = fpsCard
+
+local fpsVal = Instance.new("TextLabel")
+fpsVal.Size = UDim2.new(1, -12, 0, 26); fpsVal.Position = UDim2.fromOffset(10, 24)
+fpsVal.BackgroundTransparency = 1; fpsVal.Text = "-- FPS"; fpsVal.TextColor3 = Color3.fromRGB(0, 210, 225)
+fpsVal.TextXAlignment = Enum.TextXAlignment.Left; fpsVal.Font = Enum.Font.GothamBold; fpsVal.TextSize = 18; fpsVal.Parent = fpsCard
+
+local pingCard = Instance.new("Frame")
+pingCard.Size = UDim2.new(1, 0, 0, 56); pingCard.Position = UDim2.fromOffset(0, 64)
+pingCard.BackgroundColor3 = Color3.fromRGB(18, 20, 26); pingCard.Parent = virtualPage
+corner(pingCard, 8); stroke(pingCard, Color3.fromRGB(45, 50, 64), 1)
+
+local pingTitle = Instance.new("TextLabel")
+pingTitle.Size = UDim2.new(1, -12, 0, 18); pingTitle.Position = UDim2.fromOffset(10, 6)
+pingTitle.BackgroundTransparency = 1; pingTitle.Text = "PING GAME"; pingTitle.TextColor3 = Color3.fromRGB(150, 160, 175)
+pingTitle.TextXAlignment = Enum.TextXAlignment.Left; pingTitle.Font = Enum.Font.GothamBold; pingTitle.TextSize = 10; pingTitle.Parent = pingCard
+
+local pingVal = Instance.new("TextLabel")
+pingVal.Size = UDim2.new(1, -12, 0, 26); pingVal.Position = UDim2.fromOffset(10, 24)
+pingVal.BackgroundTransparency = 1; pingVal.Text = "-- ms"; pingVal.TextColor3 = Color3.new(1, 1, 1)
+pingVal.TextXAlignment = Enum.TextXAlignment.Left; pingVal.Font = Enum.Font.GothamBold; pingVal.TextSize = 18; pingVal.Parent = pingCard
+
+-- 4. Setting
 local settingPage = createTab("Setting")
 addToggle(settingPage, 0, "Fix Lag cực mạnh (1 màu)", Settings.UltraFixLag, function(st)
     Settings.UltraFixLag = st; saveCfg()
     if st then applyUltraFixLag() end
 end)
-addToggle(settingPage, 38, "Auto chạy TamdzHub", Settings.AutoRunTamdzHub, function(st)
+addToggle(settingPage, 38, "Fix Lag xóa map (giữ biển + nhân vật)", Settings.DeleteMapKeepSea, function(st)
+    Settings.DeleteMapKeepSea = st; saveCfg()
+    if st then applyDeleteMapKeepSea() end
+end)
+addToggle(settingPage, 76, "Auto chạy TamdzHub", Settings.AutoRunTamdzHub, function(st)
     Settings.AutoRunTamdzHub = st; saveCfg()
 end)
 
@@ -427,8 +509,31 @@ drag(top, main)
 logoBtn.MouseButton1Click:Connect(function() if not moved() then main.Visible = not main.Visible end end)
 close.MouseButton1Click:Connect(function() main.Visible = false end)
 
+-- Cập nhật FPS, Ping, Số người chơi real-time
+local frames, lastTick = 0, os.clock()
+RunService.RenderStepped:Connect(function()
+    frames += 1
+    local now = os.clock()
+    if now - lastTick >= 0.5 then
+        local fps = math.floor(frames / (now - lastTick) + 0.5)
+        frames = 0
+        lastTick = now
+        local ping = getPing()
+        local count = #Players:GetPlayers()
+        local maxP = Players.MaxPlayers
+
+        infoLbl.Text = string.format(
+            "TamdzHub\nPlayer: %s\nServer: %d/%d người chơi\nFPS: %d\nPing: %d ms",
+            LocalPlayer.Name, count, maxP, fps, ping
+        )
+        fpsVal.Text = fps .. " FPS"
+        pingVal.Text = ping .. " ms"
+    end
+end)
+
 task.spawn(function()
     task.wait(0.5)
     if Settings.UltraFixLag then applyUltraFixLag() end
+    if Settings.DeleteMapKeepSea then applyDeleteMapKeepSea() end
     if Settings.AutoRunCheckedScripts then runChecked() end
 end)
